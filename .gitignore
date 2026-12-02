@@ -1,0 +1,11 @@
+node_modules/
+.astro/
+dist/
+*.tsbuildinfo
+.DS_Store
+*.log
+
+# Secrets: the Spillway token and the webhook and preview secrets.
+.env
+.env.*
+!.env.example

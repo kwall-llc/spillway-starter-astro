@@ -1,0 +1,125 @@
+---
+/**
+ * Every path: the published page Spillway has there, rendered with the core block library; the search page (/search,
+ * /es/search); or a 404. The fetch happens here in the frontmatter, before the layout starts streaming, so the 404
+ * status still reaches the browser.
+ *
+ * Static output (README.md, Static output): `getStaticPaths` lists every published path, every redirect in Spillway (a
+ * page that sends the browser on), each language's search page (its results read in the browser) and the 404 page.
+ */
+import { pathFromParams } from '@spillway-cms/astro';
+import { renderPage } from '@spillway-cms/astro/render';
+import Layout from '../layouts/Layout.astro';
+import { blockParams, loadPage, loadSite, pageLanguages, readPreview, redirectFor, routeOf, searchLanguages, searchPath, searchSite } from '../lib/spillway';
+import { loadMemberPage, members } from '../lib/members';
+import { BASE_PATH, SPILLWAY_URL, STATIC, href } from '../lib/output';
+import { SpillwayError, type PublicRender } from '@spillway-cms/client';
+// Static output: the paths to write (src/lib/static-paths.ts). A server renders every path on request instead.
+export * from '../lib/static-paths';
+
+const path = pathFromParams(Astro.params);
+const preview = STATIC ? null : readPreview(Astro.cookies);
+const site = await loadSite(preview);
+const route = routeOf(site, path);
+// Static output: a redirect in Spillway is a page that sends the browser on (in server output, src/middleware.ts answers it).
+const moved = STATIC && !route.search ? await redirectFor(path) : undefined;
+if (moved) return Astro.redirect(href(moved.to), moved.status === 301 ? 301 : 302);
+// Members (README.md, Members): a signed-in member's pages are read with their own token and never cached; for a visitor, a
+// members-only page asks to sign in.
+const member = Astro.locals.member ?? null;
+let loaded: PublicRender | 'members' | 'forbidden' | null = null;
+if (!route.search) {
+  loaded = member && !preview
+    ? await loadMemberPage(member, path, blockParams(Astro.url))
+    : await loadPage(path, preview, blockParams(Astro.url)).catch((err) => {
+        if (err instanceof SpillwayError && err.code === 'members_only') return 'members' as const;
+        throw err;
+      });
+}
+const page = typeof loaded === 'string' ? null : loaded;
+const restricted = typeof loaded === 'string' ? loaded : null;
+if (restricted) Astro.response.status = restricted === 'forbidden' ? 403 : 401;
+else if (!page && !route.search) Astro.response.status = 404;
+if (preview) Astro.response.headers.set('cache-control', 'private, no-store');
+
+// The search page: a GET form, the published pages that match (read as a visitor, so drafts never show) and a pager.
+// With suggestions on in Spillway (Site settings → Search), public/spillway-suggest.js suggests pages while visitors type.
+// With static output the page is one file for every query: public/spillway-search.js reads the results in the browser.
+const q = route.search && !STATIC ? (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 200) : '';
+const pageNo = Math.max(1, Math.min(100, Number.parseInt((STATIC ? null : Astro.url.searchParams.get('page')) ?? '1', 10) || 1));
+const found = route.search ? await searchSite(q, route.locale, pageNo) : null;
+const action = searchPath(site, route.locale);
+const pageHref = (n: number) => `${action}?q=${encodeURIComponent(q)}${n > 1 ? `&page=${n}` : ''}`;
+const suggest = site?.searchSuggestions !== false;
+const siteName = site?.name ?? 'Spillway site';
+---
+<Layout
+  page={page}
+  member={member}
+  title={restricted ? `Members only | ${siteName}` : undefined}
+  preview={preview}
+  locale={route.locale}
+  languages={route.search ? searchLanguages(site, route.locale, q) : pageLanguages(site, page, route.locale)}
+  {...(route.search ? { title: q ? `Search: ${q} | ${siteName}` : `Search | ${siteName}` } : {})}
+>
+  {page ? (
+    <Fragment set:html={renderPage(page, STATIC ? { links: { basePath: BASE_PATH } } : {})} />
+  ) : restricted ? (
+    <section class="members-only">
+      <h1>{restricted === 'forbidden' ? 'Not available' : 'Members only'}</h1>
+      {restricted === 'forbidden' ? (
+        <p>This page is for other members of the site.</p>
+      ) : STATIC ? (
+        <p>This page is for members of the site. <a href={`${SPILLWAY_URL}/account/login?next=${encodeURIComponent(path)}`}>Sign in on the site</a> to see it.</p>
+      ) : members ? (
+        <p>This page is for members of the site. <a href={`/auth/login?returnTo=${encodeURIComponent(path)}`}>Sign in</a> to see it.</p>
+      ) : (
+        <p>This page is for members of the site.</p>
+      )}
+    </section>
+  ) : found ? (
+    <section class="search-page">
+      <h1>Search</h1>
+      <form class="search-form" role="search" method="get" action={href(action)}>
+        <label class="sw-visually-hidden" for="search-q">Search this site</label>
+        <input id="search-q" type="search" name="q" value={q} placeholder="Search" enterkeyhint="search" data-sw-suggest={suggest ? '' : undefined} data-sw-locale={suggest ? route.locale : undefined} />
+        <button type="submit">Search</button>
+      </form>
+      {STATIC ? (
+        <>
+          <div data-sw-search-results="" data-sw-endpoint={`${SPILLWAY_URL}/api/search`} data-sw-locale={route.locale} data-sw-base={BASE_PATH}></div>
+          <noscript><p>Searching here needs JavaScript. <a href={`${SPILLWAY_URL}${action}`}>Search on the site</a> instead.</p></noscript>
+          <script is:inline src={`${BASE_PATH}/spillway-search.js`} defer></script>
+        </>
+      ) : found.error ? (
+        <p role="alert">Search is not available right now. Please try again later.</p>
+      ) : q && (
+        <>
+          <p role="status">{found.total === 1 ? '1 result' : `${found.total} results`} for “{q}”</p>
+          {found.results.length > 0 && (
+            <ol class="search-results">
+              {found.results.map((r) => (
+                <li>
+                  <h2><a href={r.href}>{r.title}</a></h2>
+                  {r.snippet.length > 0 && <p>{r.snippet.map((part) => (part.hit ? <mark>{part.text}</mark> : part.text))}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+          {found.pages > 1 && (
+            <nav class="search-pager" aria-label="Result pages">
+              {pageNo > 1 && <a href={pageHref(pageNo - 1)} rel="prev">Previous</a>}
+              <span>Page {pageNo} of {found.pages}</span>
+              {pageNo < found.pages && <a href={pageHref(pageNo + 1)} rel="next">Next</a>}
+            </nav>
+          )}
+        </>
+      )}
+    </section>
+  ) : (
+    <section class="not-found">
+      <h1>Page not found</h1>
+      <p>There is no published page at this address. <a href={href('/')}>Go to the home page</a>.</p>
+    </section>
+  )}
+</Layout>

@@ -1,0 +1,28 @@
+import { frontEndUrl, normalizeBasePath, rewriteHtmlUrls } from '@spillway-cms/client';
+
+/**
+ * How this site is built (README.md, Static output). By default it is a Node server: pages render on request through the
+ * cache, the webhook purges it, members sign in here and previews work. With `SPILLWAY_OUTPUT=static`, `astro build`
+ * writes plain files to dist/ for any static host instead (astro.config.mjs): every page is read from Spillway at build
+ * time, and the routes in src/server-routes/ are left out.
+ */
+export const STATIC = (process.env.SPILLWAY_OUTPUT ?? '').trim().toLowerCase() === 'static';
+
+/** The Spillway site (SPILLWAY_URL in .env). */
+export const SPILLWAY_URL = (process.env.SPILLWAY_URL || 'http://localhost:3000').replace(/\/+$/, '');
+
+/** With static output, the path this site is served under (`SPILLWAY_BASE_PATH=/site`); '' for the root. */
+export const BASE_PATH = STATIC ? normalizeBasePath(process.env.SPILLWAY_BASE_PATH) : '';
+
+/**
+ * A link on this site: with static output, a page's path gets the base path and Spillway's own paths (the account area,
+ * media, form posts) go to the Spillway site, which has no proxy here. With server output it is unchanged.
+ */
+export function href(path: string): string {
+  return STATIC ? frontEndUrl(path, { basePath: BASE_PATH, origin: SPILLWAY_URL }) : path;
+}
+
+/** `href` over the links in HTML Spillway wrote (a menu). */
+export function htmlLinks(html: string): string {
+  return STATIC ? rewriteHtmlUrls(html, { basePath: BASE_PATH, origin: SPILLWAY_URL }) : html;
+}

@@ -1,0 +1,229 @@
+/*
+ * The shell around Spillway's blocks. Everything reads the brand's variables (spillway-brand.css), so a brand change in
+ * Spillway reaches the header and footer too. The fallbacks apply before the first brand fetch.
+ */
+body {
+  margin: 0;
+  font-family: var(--sw-font-body, system-ui, sans-serif);
+  color: var(--sw-color-text, #111827);
+  background: var(--sw-color-bg, #ffffff);
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: var(--sw-color-bg, #ffffff);
+}
+
+.preview-bar {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--sw-color-warning, #fbbf24);
+  color: #111827;
+  font-size: 0.875rem;
+}
+.preview-bar a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.site-header,
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: var(--sw-max-width, 1120px);
+  margin: 0 auto;
+  padding: 1rem;
+}
+.site-footer {
+  border-top: 1px solid var(--sw-color-neutral-200, #e5e7eb);
+  color: var(--sw-color-neutral-600, #4b5563);
+  font-size: 0.875rem;
+}
+.site-name {
+  font-family: var(--sw-font-heading, inherit);
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+}
+.site-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-nav ul ul {
+  display: none;
+}
+.site-nav a {
+  color: inherit;
+}
+.site-nav a[aria-current='page'] {
+  color: var(--sw-color-primary, #1d4ed8);
+  font-weight: 600;
+}
+
+.not-found {
+  max-width: var(--sw-max-width, 1120px);
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+
+.language-switcher ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.language-switcher a {
+  color: inherit;
+}
+.language-switcher a[aria-current='true'] {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.search-page {
+  max-width: var(--sw-max-width, 1120px);
+  margin: 2rem auto 4rem;
+  padding: 0 1rem;
+}
+.search-form {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 36rem;
+}
+.search-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.85rem;
+  font: inherit;
+  color: inherit;
+  background: var(--sw-color-bg, #ffffff);
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: var(--sw-radius, 8px);
+}
+.search-form button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--sw-color-bg, #ffffff);
+  background: var(--sw-color-primary, #1d4ed8);
+  border: 0;
+  border-radius: var(--sw-radius, 8px);
+  cursor: pointer;
+}
+.search-results {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.search-results li {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--sw-color-neutral-200, #e5e7eb);
+}
+.search-results h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+.search-results p {
+  margin: 0;
+  color: var(--sw-color-neutral-600, #4b5563);
+}
+.search-pager {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* Suggestions under a search field (public/spillway-suggest.js). */
+.sw-suggest-host {
+  position: relative;
+}
+.sw-suggest {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  max-height: 22rem;
+  overflow: auto;
+  background: var(--sw-color-bg, #ffffff);
+  color: var(--sw-color-text, inherit);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: var(--sw-radius, 8px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+.sw-suggest__item a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.5rem 0.65rem;
+  color: inherit;
+  text-decoration: none;
+}
+.sw-suggest__item[aria-selected='true'] a {
+  background: color-mix(in srgb, var(--sw-color-primary, #1d4ed8) 12%, transparent);
+}
+.sw-suggest__type {
+  flex: none;
+  font-size: 0.8125rem;
+  opacity: 0.7;
+}
+.sw-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Members (README.md, Members): Sign in, or the member's name and Sign out, in the header. */
+.member-link,
+.member-links button {
+  font: inherit;
+  color: var(--sw-color-primary, #1d4ed8);
+}
+.member-links {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+.member-links button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: var(--sw-radius, 8px);
+  background: transparent;
+  cursor: pointer;
+}
+.members-only {
+  max-width: var(--sw-max-width, 1120px);
+  margin: 2rem auto;
+  padding: 0 1rem;
+}

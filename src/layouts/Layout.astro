@@ -1,0 +1,96 @@
+---
+/**
+ * The shell around every page: the head from the page's SEO data (canonical links on this front end's address), the
+ * brand, the block stylesheet, the main and footer menus, the language switcher and, in a preview, the preview bar. With
+ * static output, links get the base path, and Sign in and Account go to the Spillway site when it has accounts on.
+ */
+import SpillwayStyles from '@spillway-cms/astro/components/SpillwayStyles.astro';
+import { renderHead, renderMenu } from '@spillway-cms/astro/render';
+import type { LanguageLink, PreviewState, PublicRender } from '@spillway-cms/client';
+import type { MemberSession } from '@spillway-cms/client/members';
+import { loadShell, withSiteUrls } from '../lib/spillway';
+import { members } from '../lib/members';
+import { BASE_PATH, SPILLWAY_URL, STATIC, href, htmlLinks } from '../lib/output';
+// The brand as it was at build time (scripts/brand.mjs, run before every build): the --sw-* variables and fonts.
+import builtCss from '../styles/spillway-brand.css?raw';
+import builtBrand from '../styles/spillway-brand.json';
+import '../styles/site.css';
+
+interface Props {
+  page: PublicRender | null;
+  preview?: PreviewState | null;
+  title?: string;
+  /** The language of a page that is not a Spillway page (the search page, a 404). */
+  locale?: string;
+  /** One link per site locale; empty for a site with one locale. */
+  languages?: LanguageLink[];
+  /** The signed-in member (README.md, Members): their name and Sign out in the header, else Sign in. */
+  member?: MemberSession | null;
+}
+
+const { page, preview = null, title, locale, languages = [], member = null } = Astro.props;
+const lang = page?.locale ?? locale;
+const { site, brand, main, footer } = await loadShell(preview, lang);
+// A brand published since the last build arrives with the brand.published webhook; use it until the next build writes it.
+const brandCss = brand && brand.version !== builtBrand.version ? brand.css : builtCss;
+const siteName = site?.name ?? page?.site.name ?? 'Spillway site';
+// The page's own menus mark the current item; other pages (search, a 404) use the menus read for the shell.
+const mainItems = page?.menus.main ?? main?.items;
+const footerItems = page?.menus.footer ?? footer?.items;
+---
+<!doctype html>
+<html lang={lang ?? site?.defaultLocale ?? 'en'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {page ? <Fragment set:html={renderHead(withSiteUrls(page))} /> : <title>{title ?? `Page not found | ${siteName}`}</title>}
+    <Fragment set:html={`<style id="spillway-brand">${brandCss}</style>`} />
+    <SpillwayStyles />
+    {/* With static output the browser asks Spillway's public API for suggestions itself. */}
+    {site?.searchSuggestions !== false && (STATIC ? (
+      <script is:inline src={`${BASE_PATH}/spillway-suggest.js`} data-sw-endpoint={`${SPILLWAY_URL}/api/search/suggest`} data-sw-base={BASE_PATH} defer></script>
+    ) : (
+      <script is:inline src="/spillway-suggest.js" defer></script>
+    ))}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    {preview && (
+      <div class="preview-bar" role="status">
+        <span>Preview: you are seeing unpublished content.</span>
+        <a href="/api/preview/exit">Exit preview</a>
+      </div>
+    )}
+    <header class="site-header">
+      <a class="site-name" href={href('/')}>{siteName}</a>
+      <nav class="site-nav" aria-label="Main"><Fragment set:html={htmlLinks(renderMenu(mainItems))} /></nav>
+      {languages.length > 0 && (
+        <nav class="language-switcher" aria-label="Language">
+          <ul>
+            {languages.map((l) => (
+              <li><a href={href(l.href)} hreflang={l.locale} lang={l.locale} aria-current={l.current ? 'true' : undefined}>{l.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {STATIC ? (site?.accounts && (
+        <nav class="member-links" aria-label="Account">
+          <a class="member-link" href={`${SPILLWAY_URL}/account/login`}>Sign in</a>
+          <a class="member-link" href={`${SPILLWAY_URL}/account`}>Account</a>
+        </nav>
+      )) : members && (member ? (
+        <form class="member-links" method="post" action="/auth/logout">
+          <span class="member-name">{member.name || member.email || 'Signed in'}</span>
+          <button type="submit">Sign out</button>
+        </form>
+      ) : (
+        <a class="member-link" href={`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname)}`}>Sign in</a>
+      ))}
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <nav class="site-nav" aria-label="Footer"><Fragment set:html={htmlLinks(renderMenu(footerItems))} /></nav>
+      {site?.footerNote?.split('\n').map((line) => <p>{line}</p>)}
+    </footer>
+  </body>
+</html>
