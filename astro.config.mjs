@@ -52,7 +52,10 @@ async function checkStaticBuild() {
     throw new Error("Static output: SPILLWAY_SITE needs SPILLWAY_TOKEN, which a static build does not use. Set SPILLWAY_URL to the site's own address instead.");
   }
   try {
-    const res = await fetch(`${url}/api/public/site`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+    // A locked site's host gives the build a short-lived lock pass in SPILLWAY_LOCK_PASS; every read sends it.
+    const lock = process.env.SPILLWAY_LOCK_PASS ? { 'x-spillway-lock-pass': process.env.SPILLWAY_LOCK_PASS } : {};
+    const res = await fetch(`${url}/api/public/site`, { headers: { accept: 'application/json', ...lock }, signal: AbortSignal.timeout(15_000) });
+    if (res.status === 401) throw new Error(`it answered 401: the site is locked (Site settings → Site lock)${process.env.SPILLWAY_LOCK_PASS ? ' and the lock pass was refused' : '; a static build of a locked site needs a lock pass in SPILLWAY_LOCK_PASS'}`);
     if (!res.ok) throw new Error(`it answered ${res.status}`);
   } catch (err) {
     throw new Error(`Static output: the build reads every page from Spillway, and ${url} could not be read (${err instanceof Error ? err.message : String(err)}). Check SPILLWAY_URL.`);
