@@ -25,7 +25,8 @@ if (!url) {
 } else {
   try {
     const site = process.env.SPILLWAY_SITE ? { site: process.env.SPILLWAY_SITE, token: process.env.SPILLWAY_TOKEN } : {};
-    const brand = await fetchBrand(url, { ...site, requestInit: { signal: AbortSignal.timeout(15_000) } });
+    // A host building a locked site's front end gives the build a short-lived lock pass (SPILLWAY_LOCK_PASS).
+    const brand = await fetchBrand(url, { ...site, ...(process.env.SPILLWAY_LOCK_PASS ? { headers: { 'x-spillway-lock-pass': process.env.SPILLWAY_LOCK_PASS } } : {}), requestInit: { signal: AbortSignal.timeout(15_000) } });
     const css = brandStylesheet(brand);
     if (fs.existsSync(CSS) && fs.readFileSync(CSS, 'utf8') === css) {
       console.log(`[brand] version ${brand.version} unchanged`);

@@ -11,7 +11,10 @@ import { cached } from './cache';
 import { BASE_PATH, STATIC } from './output';
 
 /** The client; a static build reads what the public API shows a visitor, without the token (astro.config.mjs says so). */
-export const client = STATIC ? configured.with({ token: undefined, site: undefined }) : configured;
+// A locked site: the host gives a static build a short-lived lock pass that reads only what a visitor of the open site sees.
+// Sent as a header (not the client's lockPass option), so this file works with @spillway-cms packages from before it.
+const LOCK_PASS = process.env.SPILLWAY_LOCK_PASS;
+export const client = STATIC ? configured.with({ token: undefined, site: undefined, ...(LOCK_PASS ? { headers: { 'x-spillway-lock-pass': LOCK_PASS } } : {}) }) : configured;
 
 /** This front end's own address with its base path, for canonical links, the sitemap and robots.txt. */
 export const SITE_URL = withBase((process.env.SITE_URL || 'http://localhost:4321').replace(/\/+$/, ''));
