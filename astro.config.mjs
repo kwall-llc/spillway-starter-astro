@@ -2,6 +2,8 @@ import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import { spillway } from '@spillway-cms/astro';
 import { normalizeBasePath } from '@spillway-cms/client';
+import { localizeStaticMedia, staticMediaOptionsFromEnv } from '@spillway-cms/client/static-media';
+import { fileURLToPath } from 'node:url';
 
 // .env holds SPILLWAY_URL, SPILLWAY_TOKEN and the secrets (create-spillway wrote it; .env.example explains each). They are
 // read from process.env at run time and never written into the build: `npm start` loads .env, a host sets them itself.
@@ -29,6 +31,19 @@ const serverRoutes = {
   },
 };
 
+// Static output: once every page is in dist/, the media they use are copied from Spillway into dist/media and the pages
+// point at the copies, under the base path, so they show even when the Spillway site is locked (README.md, Static output).
+// SPILLWAY_STATIC_MEDIA=remote leaves every image at Spillway's address instead.
+const staticMedia = {
+  name: 'spillway-static-media',
+  hooks: {
+    'astro:build:done': async ({ dir }) => {
+      const options = staticMediaOptionsFromEnv(fileURLToPath(dir));
+      if (options) await localizeStaticMedia(options);
+    },
+  },
+};
+
 if (STATIC) await checkStaticBuild();
 
 // Server output on the Node adapter (the default): every page is rendered on request from Spillway's content and cached
@@ -39,7 +54,7 @@ export default defineConfig({
   ...(STATIC ? { output: 'static', base: normalizeBasePath(process.env.SPILLWAY_BASE_PATH) || undefined, build: { format: 'file' } } : { output: 'server', adapter: node({ mode: 'standalone' }) }),
   site: process.env.SITE_URL || undefined,
   // SPILLWAY_SITE picks one site of a multisite instance (with SPILLWAY_TOKEN); the site key is not a secret.
-  integrations: [spillway(process.env.SPILLWAY_SITE ? { site: process.env.SPILLWAY_SITE } : {}), ...(STATIC ? [] : [serverRoutes])],
+  integrations: [spillway(process.env.SPILLWAY_SITE ? { site: process.env.SPILLWAY_SITE } : {}), ...(STATIC ? [staticMedia] : [serverRoutes])],
 });
 
 /**

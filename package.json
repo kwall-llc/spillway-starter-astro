@@ -16,10 +16,10 @@
   "dependencies": {
     "@astrojs/node": "^11.1.10",
     "@puckeditor/core": "^0.24.0",
-    "@spillway-cms/astro": "^0.1.33",
-    "@spillway-cms/blocks": "^0.1.33",
-    "@spillway-cms/brand": "^0.1.33",
-    "@spillway-cms/client": "^0.1.33",
+    "@spillway-cms/astro": "^0.1.47",
+    "@spillway-cms/blocks": "^0.1.47",
+    "@spillway-cms/brand": "^0.1.47",
+    "@spillway-cms/client": "^0.1.47",
     "astro": "^7.4.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
