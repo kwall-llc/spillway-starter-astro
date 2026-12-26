@@ -227,3 +227,141 @@ body {
   margin: 2rem auto;
   padding: 0 1rem;
 }
+
+/* Header and footer layouts: start */
+/*
+ * Brand → Header and footer → Layout in Spillway (site.frame, read with frameLayout from @spillway-cms/client): the header's
+ * data-layout is standard, inline, centered, top-bar or mega; the footer's columns, simple or band. The same rules in every
+ * starter. Sub-menus are <details> disclosures, so they open from the keyboard with no script; nothing here animates.
+ */
+.site-topbar {
+  background: var(--sw-color-neutral-900, #111827);
+  color: #ffffff;
+  font-size: 0.8125rem;
+}
+.site-topbar ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem 1.25rem;
+  max-width: var(--sw-max-width, 1120px);
+  margin: 0 auto;
+  padding: 0.4rem 1rem;
+  list-style: none;
+}
+.site-topbar a {
+  color: inherit;
+}
+.site-topbar a:focus-visible,
+.site-band a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.site-header {
+  position: relative;
+}
+.site-nav summary {
+  cursor: pointer;
+}
+.site-nav details > ul,
+.site-nav details ul ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0 1rem;
+}
+.site-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--sw-color-primary-contrast, #ffffff);
+  background: var(--sw-color-primary, #1d4ed8);
+  border: 2px solid var(--sw-color-primary, #1d4ed8);
+  border-radius: var(--sw-radius, 8px);
+}
+.site-cta--secondary {
+  color: var(--sw-color-primary, #1d4ed8);
+  background: transparent;
+}
+.site-cta--accent {
+  color: var(--sw-color-accent-contrast, var(--sw-color-text, #111827));
+  background: var(--sw-color-accent, var(--sw-color-primary, #1d4ed8));
+  border-color: var(--sw-color-accent, var(--sw-color-primary, #1d4ed8));
+}
+.site-band {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: 1.5rem 0 2rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.site-band__heading {
+  margin: 0;
+  font-family: var(--sw-font-heading, inherit);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  color: var(--sw-color-text, #111827);
+}
+.site-band p {
+  max-width: 40rem;
+  margin: 0.5rem 0 0;
+}
+@media (max-width: 899px) {
+  .site-header .site-nav {
+    flex: 1 1 100%;
+  }
+  .site-header[data-layout='centered'] {
+    justify-content: center;
+    text-align: center;
+  }
+}
+@media (min-width: 900px) {
+  .site-nav details {
+    position: relative;
+  }
+  .site-nav details > ul {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 20;
+    min-width: 14rem;
+    padding: 0.75rem 1rem;
+    background: var(--sw-color-bg, #ffffff);
+    border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+    border-radius: var(--sw-radius, 8px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+  }
+  .site-header[data-layout='inline'] .site-nav,
+  .site-header[data-layout='top-bar'] .site-nav {
+    margin-left: auto;
+  }
+  .site-header[data-layout='centered'] {
+    flex-direction: column;
+    justify-content: center;
+  }
+  .site-header[data-layout='centered'] .site-nav ul {
+    justify-content: center;
+  }
+  .site-header[data-layout='mega'] .site-nav {
+    order: 2;
+    flex: 1 1 100%;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  }
+  .site-header[data-layout='mega'] .site-nav details {
+    position: static;
+  }
+  .site-header[data-layout='mega'] .site-nav details > ul {
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    padding: 1.5rem;
+  }
+}
+/* Header and footer layouts: end */

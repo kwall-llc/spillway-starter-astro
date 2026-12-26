@@ -6,7 +6,7 @@
  * what is rendered for them is private.
  */
 import type { MiddlewareHandler } from 'astro';
-import { redirectFor } from './lib/spillway';
+import { redirectFor, redirectForMember } from './lib/spillway';
 import { readMember } from './lib/members';
 import { STATIC } from './lib/output';
 
@@ -33,8 +33,13 @@ const page = async (context: Parameters<MiddlewareHandler>[0], next: Parameters<
   const { pathname, search } = context.url;
   const method = context.request.method;
   if ((method !== 'GET' && method !== 'HEAD') || SKIP.some((p) => pathname.startsWith(p))) return next();
-  const hit = await redirectFor(pathname);
-  if (!hit) return next();
+  let hit = await redirectFor(pathname);
+  if (!hit) {
+    const response = await next();
+    // No page there: a member may still be sent on from an old link into a members-only section.
+    if (response.status === 404 && context.locals.member) hit = await redirectForMember(context.locals.member, pathname);
+    if (!hit) return response;
+  }
   const target = search && !hit.to.includes('?') ? `${hit.to}${search}` : hit.to;
   return new Response(null, { status: hit.status, headers: { location: target, 'cache-control': 'no-store' } });
 };

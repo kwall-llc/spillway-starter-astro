@@ -13,7 +13,7 @@ async function staticPaths(): Promise<{ params: { path: string | undefined } }[]
   let searches: string[];
   try {
     const site = await client.site();
-    paths = (await client.paths()).map((p) => p.path);
+    paths = (await client.paths({ hidden: true })).map((p) => p.path);
     searches = siteLocales(site).map((locale) => searchPath(site, locale));
   } catch (err) {
     throw new Error(`Static output: Spillway's published paths could not be read (${err instanceof Error ? err.message : String(err)}). A static build needs them; check SPILLWAY_URL.`);

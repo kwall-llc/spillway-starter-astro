@@ -7,6 +7,7 @@ import type { AstroCookies } from 'astro';
 import { client as configured } from 'spillway:client';
 import { SpillwayError, previewFromRequest, type PreviewState } from '@spillway-cms/astro';
 import { languageLinks, localizedPath, splitLocalePath, type LanguageLink, type PublicBrand, type PublicMenu, type PublicRedirect, type PublicRender, type PublicSite } from '@spillway-cms/client';
+import { memberClient, type MemberSession } from '@spillway-cms/client/members';
 import { cached } from './cache';
 import { BASE_PATH, STATIC } from './output';
 
@@ -62,18 +63,20 @@ export function loadSite(preview: PreviewState | null = null): Promise<PublicSit
 }
 
 /** The site settings, the brand and the main and footer menus in `locale`, each null when Spillway does not answer it. */
-export async function loadShell(preview: PreviewState | null = null, locale?: string): Promise<{ site: PublicSite | null; brand: PublicBrand | null; main: PublicMenu | null; footer: PublicMenu | null }> {
+export async function loadShell(preview: PreviewState | null = null, locale?: string): Promise<{ site: PublicSite | null; brand: PublicBrand | null; main: PublicMenu | null; footer: PublicMenu | null; utility: PublicMenu | null }> {
   const c = preview ? client.withPreview(preview) : client;
   const read = <T>(key: string, load: () => Promise<T>): Promise<T | null> =>
     (preview ? load() : cached(key, async () => ({ value: await load(), tags: [SHELL_TAG] }))).catch(() => null);
   const opts = locale ? { locale } : {};
-  const [site, brand, main, footer] = await Promise.all([
+  const [site, brand, main, footer, utility] = await Promise.all([
     loadSite(preview),
     read('brand', () => c.brand()),
     read(`menu:main:${locale ?? ''}`, () => c.menu('main', opts)),
     read(`menu:footer:${locale ?? ''}`, () => c.menu('footer', opts)),
+    // The top bar's links, for the Top bar and main bar layout (a site without the menu gets null).
+    read(`menu:utility:${locale ?? ''}`, () => c.menu('utility', opts)),
   ]);
-  return { site, brand, main, footer };
+  return { site, brand, main, footer, utility };
 }
 
 // ---------- Locales and search ----------
@@ -147,15 +150,25 @@ export function normalizePath(raw: string): string {
   return p;
 }
 
+/** The redirect from `path` in a list of Spillway's. */
+function matchRedirect(list: PublicRedirect[], path: string): PublicRedirect | undefined {
+  const want = normalizePath(path);
+  return list.find((r) => normalizePath(r.from) === want);
+}
+
 /** The redirect from `path` in Spillway's list (Marketing → Redirects), if there is one. */
 export async function redirectFor(path: string): Promise<PublicRedirect | undefined> {
-  try {
-    const list = await cached('redirects', async () => ({ value: await client.redirects(), tags: [SHELL_TAG, 'redirects'] }));
-    const want = normalizePath(path);
-    return list.find((r) => normalizePath(r.from) === want);
-  } catch {
-    return undefined; // an older Spillway without the list, or Spillway is down: serve the page
-  }
+  // An older Spillway without the list, or Spillway is down: serve the page.
+  const shared = await cached('redirects', async () => ({ value: await client.redirects(), tags: [SHELL_TAG, 'redirects'] })).catch(() => []);
+  return matchRedirect(shared, path);
+}
+
+/**
+ * The redirect from `path` for a signed-in member, who is also told of the redirects into and out of members-only sections:
+ * read with their own access token and never cached. Asked only when there is no page at `path`, and no redirect in the shared list.
+ */
+export async function redirectForMember(member: MemberSession, path: string): Promise<PublicRedirect | undefined> {
+  return matchRedirect(await memberClient(client, member).redirects().catch(() => []), path);
 }
 
 /** A URL on the Spillway site rewritten onto this front end (canonical links and alternates name the site's pages). */

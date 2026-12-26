@@ -14,6 +14,8 @@ interface Entry {
 }
 
 const store = new Map<string, Entry>();
+/** How many times something was purged: a read under way at a purge may hold the old answer, and is not stored. */
+let purges = 0;
 
 function ttlMs(): number {
   const raw = Number(process.env.SPILLWAY_CACHE_SECONDS ?? 300);
@@ -28,8 +30,9 @@ export async function cached<T>(key: string, load: () => Promise<{ value: T; tag
   const ttl = ttlMs();
   const hit = store.get(key);
   if (hit && hit.expires > Date.now()) return hit.value as T;
+  const before = purges;
   const { value, tags, keep = true } = await load();
-  if (ttl > 0 && keep) store.set(key, { value, tags: new Set(tags), expires: Date.now() + ttl });
+  if (ttl > 0 && keep && purges === before) store.set(key, { value, tags: new Set(tags), expires: Date.now() + ttl });
   return value;
 }
 
@@ -37,6 +40,7 @@ export async function cached<T>(key: string, load: () => Promise<{ value: T; tag
 export function purge(tags: string[], paths: string[] = []): number {
   const wanted = new Set([...tags, ...paths.map((p) => `path:${p}`)]);
   let dropped = 0;
+  purges += 1;
   for (const [key, entry] of store) {
     if ([...entry.tags].some((t) => wanted.has(t))) {
       store.delete(key);
@@ -48,5 +52,6 @@ export function purge(tags: string[], paths: string[] = []): number {
 
 /** Empties the cache. */
 export function purgeAll(): void {
+  purges += 1;
   store.clear();
 }
