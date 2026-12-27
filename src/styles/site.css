@@ -287,7 +287,7 @@ body {
   background: transparent;
 }
 .site-cta--accent {
-  color: var(--sw-color-accent-contrast, var(--sw-color-text, #111827));
+  color: var(--swf-cta-fg, var(--sw-on-accent, var(--sw-color-primary-contrast, #ffffff)));
   background: var(--sw-color-accent, var(--sw-color-primary, #1d4ed8));
   border-color: var(--sw-color-accent, var(--sw-color-primary, #1d4ed8));
 }
