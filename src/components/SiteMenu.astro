@@ -1,0 +1,36 @@
+---
+/**
+ * A Spillway menu (Structure → Menus) as a nested list; the current page's item is marked. With `disclosure` (the main menu),
+ * an item with sub-items is a <details> whose summary opens its links, its own link first: it opens from the keyboard and
+ * works without script. Links get the base path with static output (`href`).
+ */
+import type { PublicMenuItem } from '@spillway-cms/client';
+import { href } from '../lib/output';
+
+interface Props {
+  items: PublicMenuItem[];
+  disclosure?: boolean;
+  /** The list's class (the top list is `sw-nav`, as renderMenu from @spillway-cms/astro writes it). */
+  class?: string;
+}
+const { items, disclosure = false, class: className } = Astro.props;
+---
+{items.length > 0 && (
+  <ul class={className}>
+    {items.map((item) => (
+      <li class={item.current ? 'is-current' : undefined}>
+        {disclosure && item.children?.length ? (
+          <details>
+            <summary>{item.label}</summary>
+            <Astro.self items={item.href ? [{ ...item, children: undefined }, ...item.children] : item.children} />
+          </details>
+        ) : (
+          <Fragment>
+            <a href={href(item.href)} aria-current={item.current ? 'page' : undefined} target={item.newTab ? '_blank' : undefined} rel={item.newTab ? 'noopener' : undefined}>{item.label}</a>
+            {item.children?.length ? <Astro.self items={item.children} /> : null}
+          </Fragment>
+        )}
+      </li>
+    ))}
+  </ul>
+)}

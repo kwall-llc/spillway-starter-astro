@@ -3,14 +3,20 @@
  * The shell around every page: the head from the page's SEO data (canonical links on this front end's address), the
  * brand, the block stylesheet, the main and footer menus, the language switcher and, in a preview, the preview bar. With
  * static output, links get the base path, and Sign in and Account go to the Spillway site when it has accounts on.
+ * Brand → Header and footer → Layout (site.frame) arranges them: data-layout on the header and the footer, the top bar of
+ * utility links, the header's button and the footer's call-to-action band (docs: theming.md, Layouts). An area that is a layout
+ * of rows and blocks (site.frame.<area>.mode) is drawn by Spillway itself with <SpillwayFrame> (docs: adapters.md).
  */
+import SpillwayFrame from '@spillway-cms/astro/components/SpillwayFrame.astro';
 import SpillwayStyles from '@spillway-cms/astro/components/SpillwayStyles.astro';
-import { renderHead, renderMenu } from '@spillway-cms/astro/render';
+import { renderHead } from '@spillway-cms/astro/render';
+import { footerMenuItems, frameLayout } from '@spillway-cms/client';
+import SiteMenu from '../components/SiteMenu.astro';
 import type { LanguageLink, PreviewState, PublicRender } from '@spillway-cms/client';
 import type { MemberSession } from '@spillway-cms/client/members';
-import { loadShell, withSiteUrls } from '../lib/spillway';
+import { client, loadShell, withSiteUrls } from '../lib/spillway';
 import { members } from '../lib/members';
-import { BASE_PATH, SPILLWAY_URL, STATIC, href, htmlLinks } from '../lib/output';
+import { BASE_PATH, SPILLWAY_URL, STATIC, href } from '../lib/output';
 // The brand as it was at build time (scripts/brand.mjs, run before every build): the --sw-* variables and fonts.
 import builtCss from '../styles/spillway-brand.css?raw';
 import builtBrand from '../styles/spillway-brand.json';
@@ -30,13 +36,20 @@ interface Props {
 
 const { page, preview = null, title, locale, languages = [], member = null } = Astro.props;
 const lang = page?.locale ?? locale;
-const { site, brand, main, footer } = await loadShell(preview, lang);
+const { site, brand, main, footer, utility } = await loadShell(preview, lang);
 // A brand published since the last build arrives with the brand.published webhook; use it until the next build writes it.
 const brandCss = brand && brand.version !== builtBrand.version ? brand.css : builtCss;
 const siteName = site?.name ?? page?.site.name ?? 'Spillway site';
 // The page's own menus mark the current item; other pages (search, a 404) use the menus read for the shell.
 const mainItems = page?.menus.main ?? main?.items;
-const footerItems = page?.menus.footer ?? footer?.items;
+const layout = frameLayout(site ?? page?.site);
+const footerItems = footerMenuItems(page?.menus.footer ?? footer?.items ?? [], layout);
+// A header or footer that is a layout comes as Spillway draws it, for this path and language.
+const asLayout = { header: site?.frame?.header?.mode === 'layout', footer: site?.frame?.footer?.mode === 'layout' };
+const frameClient = preview ? client.withPreview(preview) : client;
+const frame = asLayout.header || asLayout.footer ? await frameClient.frame(page?.path ?? Astro.url.pathname, { html: true, ...(lang ? { locale: lang } : {}) }).catch(() => null) : null;
+const frameLinks = STATIC ? { basePath: BASE_PATH } : undefined;
+const topBar = layout.header === 'top-bar' ? (page?.menus.utility ?? utility?.items ?? []).filter((i) => i.href) : [];
 ---
 <!doctype html>
 <html lang={lang ?? site?.defaultLocale ?? 'en'}>
@@ -61,9 +74,15 @@ const footerItems = page?.menus.footer ?? footer?.items;
         <a href="/api/preview/exit">Exit preview</a>
       </div>
     )}
-    <header class="site-header">
+    {asLayout.header && frame?.html?.header ? <SpillwayFrame area="header" source={frame} links={frameLinks} /> : (<Fragment>
+    {topBar.length > 0 && (
+      <nav class="site-topbar" aria-label="Utility">
+        <ul>{topBar.map((i) => <li><a href={href(i.href)} target={i.newTab ? '_blank' : undefined} rel={i.newTab ? 'noopener' : undefined}>{i.label}</a></li>)}</ul>
+      </nav>
+    )}
+    <header class="site-header" data-layout={layout.header}>
       <a class="site-name" href={href('/')}>{siteName}</a>
-      <nav class="site-nav" aria-label="Main"><Fragment set:html={htmlLinks(renderMenu(mainItems))} /></nav>
+      <nav class="site-nav" aria-label="Main"><SiteMenu items={mainItems ?? []} class="sw-nav" disclosure /></nav>
       {languages.length > 0 && (
         <nav class="language-switcher" aria-label="Language">
           <ul>
@@ -86,11 +105,30 @@ const footerItems = page?.menus.footer ?? footer?.items;
       ) : (
         <a class="member-link" href={`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname)}`}>Sign in</a>
       ))}
+      {layout.cta && <a class={`site-cta site-cta--${layout.cta.style}`} href={href(layout.cta.href)} target={layout.cta.newTab ? '_blank' : undefined} rel={layout.cta.newTab ? 'noopener' : undefined}>{layout.cta.label}</a>}
     </header>
+    </Fragment>)}
     <main id="main"><slot /></main>
-    <footer class="site-footer">
-      <nav class="site-nav" aria-label="Footer"><Fragment set:html={htmlLinks(renderMenu(footerItems))} /></nav>
+    {asLayout.footer && frame?.html?.footer ? <SpillwayFrame area="footer" source={frame} links={frameLinks} /> : (
+    <footer class="site-footer" data-layout={layout.footer}>
+      {layout.band && (
+        <div class="site-band">
+          <div>
+            <h2 class="site-band__heading">{layout.band.heading}</h2>
+            {layout.band.text && <p>{layout.band.text}</p>}
+          </div>
+          <a class={`site-cta site-cta--${layout.band.cta.style}`} href={href(layout.band.cta.href)} target={layout.band.cta.newTab ? '_blank' : undefined} rel={layout.band.cta.newTab ? 'noopener' : undefined}>{layout.band.cta.label}</a>
+        </div>
+      )}
+      <nav class="site-nav" aria-label="Footer"><SiteMenu items={footerItems} class="sw-nav" /></nav>
       {site?.footerNote?.split('\n').map((line) => <p>{line}</p>)}
     </footer>
+    )}
+    <script>
+      // The main menu's sub-menus close on Escape and a click outside, one open at a time (they work without this too).
+      import { frameMenuDisclosures } from '@spillway-cms/client';
+      const nav = document.querySelector<HTMLElement>('.site-header .site-nav');
+      if (nav) frameMenuDisclosures(nav);
+    </script>
   </body>
 </html>

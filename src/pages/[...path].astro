@@ -12,7 +12,7 @@ import { renderPage } from '@spillway-cms/astro/render';
 import Layout from '../layouts/Layout.astro';
 import { blockParams, loadPage, loadSite, pageLanguages, readPreview, redirectFor, routeOf, searchLanguages, searchPath, searchSite } from '../lib/spillway';
 import { loadMemberPage, members } from '../lib/members';
-import { BASE_PATH, SPILLWAY_URL, STATIC, href } from '../lib/output';
+import { BASE_PATH, FORMS, SPILLWAY_URL, STATIC, href } from '../lib/output';
 import { SpillwayError, type PublicRender } from '@spillway-cms/client';
 // Static output: the paths to write (src/lib/static-paths.ts). A server renders every path on request instead.
 export * from '../lib/static-paths';
@@ -63,7 +63,7 @@ const siteName = site?.name ?? 'Spillway site';
   {...(route.search ? { title: q ? `Search: ${q} | ${siteName}` : `Search | ${siteName}` } : {})}
 >
   {page ? (
-    <Fragment set:html={renderPage(page, STATIC ? { links: { basePath: BASE_PATH } } : {})} />
+    <Fragment set:html={renderPage(page, STATIC ? { links: { basePath: BASE_PATH, forms: FORMS } } : {})} />
   ) : restricted ? (
     <section class="members-only">
       <h1>{restricted === 'forbidden' ? 'Not available' : 'Members only'}</h1>
